@@ -4,6 +4,9 @@ core_engine.py
 منطق اصلی تابع run_processing_v819.
 """
 
+# =========================
+# پارت 1: import ها
+# =========================
 import math
 from qgis.core import QgsFeatureRequest, QgsApplication
 from qgis.PyQt.QtCore import QVariant
@@ -22,6 +25,9 @@ from .core_settings import load_settings
 from .core_rules import build_rules_map
 
 
+# =========================
+# پارت 2: کش کردن لایه‌های GIS
+# =========================
 def cache_gis_layers(needed_layers, district_filter,
                      POSSIBLE_DIST_FIELDS, POSSIBLE_PROJ_FIELDS,
                      POSSIBLE_INSERT_FIELDS, POSSIBLE_UPDATE_FIELDS,
@@ -72,6 +78,9 @@ def cache_gis_layers(needed_layers, district_filter,
     return gis_cache, dist_clean
 
 
+# =========================
+# پارت 3: پردازش اصلی درخواست‌ها
+# =========================
 def process_requests(
         l_req, l_sen, l_set,
         s_date_str, e_date_str,
@@ -82,13 +91,15 @@ def process_requests(
         POSSIBLE_FINISH, POSSIBLE_UNIT, POSSIBLE_STATUS,
         POSSIBLE_GIS_COUNT, POSSIBLE_DELAY):
 
-    # 2. LOAD SETTINGS
+    # =========================
+    # پارت 3-1: بارگذاری تنظیمات و قوانین
+    # =========================
     whitelist, holidays = load_settings(l_set)
-
-    # 3. LOAD RULES
     rules_map, needed_layers = build_rules_map(l_sen)
 
-    # 4. CACHING
+    # =========================
+    # پارت 3-2: مرحله caching
+    # =========================
     if progress_callback:
         progress_callback(20)
 
@@ -99,7 +110,9 @@ def process_requests(
         POSSIBLE_ACT_LEN_FIELDS, POSSIBLE_CALC_FIELDS
     )
 
-    # 5. PROCESSING
+    # =========================
+    # پارت 3-3: آماده‌سازی برای پردازش
+    # =========================
     if progress_callback:
         progress_callback(40)
 
@@ -148,7 +161,9 @@ def process_requests(
     all_feats = list(l_req.getFeatures())
     total_count = len(all_feats)
 
-    # تبدیل تاریخ ورودی
+    # =========================
+    # پارت 3-4: تبدیل تاریخ‌های ورودی
+    # =========================
     try:
         s_int = int(s_date_str)
     except:
@@ -158,6 +173,9 @@ def process_requests(
     except:
         e_int = 99999999
 
+    # =========================
+    # پارت 3-5: حلقه اصلی پردازش عوارض
+    # =========================
     for i, feat in enumerate(all_feats):
         if i % 50 == 0:
             if progress_callback:
@@ -166,6 +184,10 @@ def process_requests(
 
         attrs = feat.attributes()
         fid = feat.id()
+
+        # =========================
+        # پارت 3-5-1: فیلترهای اولیه
+        # =========================
 
         # اگر status = 1 است، رد شو
         if idx_stat != -1 and attrs[idx_stat] == 1:
@@ -202,6 +224,9 @@ def process_requests(
         r_fin = parse_gis_date(attrs[idx_fin]) if idx_fin != -1 else 0
         r_unit = normalize_text(attrs[idx_unit]) if idx_unit != -1 else ""
 
+        # =========================
+        # پارت 3-5-2: متغیرهای کنترل وضعیت
+        # =========================
         found_proj = False
         found_attr = False
         total_raw_gis_count = 0.0
@@ -214,6 +239,9 @@ def process_requests(
         is_line_layer = False
         current_zarib = 1.0
 
+        # =========================
+        # پارت 3-5-3: بررسی قوانین روی لایه‌های مورد نیاز
+        # =========================
         for rule in rules_map[r_kc]:
             lname = rule['layer']
             current_zarib = rule['zarib']
@@ -248,6 +276,9 @@ def process_requests(
 
                 found_proj = True
 
+                # =========================
+                # پارت 3-5-4: جمع‌آوری تاریخ‌های پشتیبان
+                # =========================
                 # Backup dates (برای همه feats)
                 for f in feats:
                     d1 = 0
@@ -261,7 +292,9 @@ def process_requests(
                     if d2 > 0:
                         backup_dates.append(d2)
 
-                # فیلتر بر اساس rule checks
+                # =========================
+                # پارت 3-5-5: فیلتر بر اساس rule checks
+                # =========================
                 valid_feats = []
                 for f in feats:
                     match = True
@@ -276,6 +309,9 @@ def process_requests(
                 if valid_feats:
                     found_attr = True
 
+                    # =========================
+                    # پارت 3-5-6: محاسبه مقدار GIS
+                    # =========================
                     is_len_based = ("متر" in r_unit) or is_cable_layer or is_line_layer
                     layer_qty = 0.0
 
@@ -320,6 +356,9 @@ def process_requests(
                         if d2 > 0:
                             valid_dates.append(d2)
 
+        # =========================
+        # پارت 3-6: منطق نهایی تعیین status
+        # =========================
         # --- FINAL STATUS LOGIC ---
         stat = 4
         if found_proj:
@@ -361,6 +400,9 @@ def process_requests(
                         stat = 1
                         gis_qty_display = 0
 
+        # =========================
+        # پارت 3-7: محاسبه تاریخ نهایی و تأخیر
+        # =========================
         # --- Date & Delay ---
         final_date_list = valid_dates if valid_dates else backup_dates
         final_date = max(final_date_list) if final_date_list else 0
@@ -375,6 +417,9 @@ def process_requests(
             else:
                 final_delay = 0
 
+        # =========================
+        # پارت 3-8: ساخت نقشه تغییرات خروجی
+        # =========================
         att_map = {}
         if idx_stat != -1:
             att_map[idx_stat] = stat
@@ -389,4 +434,7 @@ def process_requests(
 
         updates[fid] = att_map
 
+    # =========================
+    # پارت 4: خروجی نهایی
+    # =========================
     return updates, deletes
