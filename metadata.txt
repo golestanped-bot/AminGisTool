@@ -1,0 +1,14 @@
+[general]
+name=Amin GIS Assistant
+qgisMinimumVersion=3.0
+description=Tools for processing GIS requests and calculating delays (V8.11 Logic).
+version=1.0
+author=Amin Engineer
+email=amin@example.com
+about=Custom GIS processing tool based on V8.11 logic.
+tracker=
+repository=
+category=Vector
+tags=gis,python,processing
+experimental=False
+deprecated=False
