@@ -4,7 +4,7 @@ import time
 import concurrent.futures
 from collections import defaultdict
 from datetime import datetime
-
+from qgis.PyQt.QtCore import QLocale
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QVariant
 from qgis.PyQt.QtGui import QPainter, QColor
 from qgis.PyQt.QtWidgets import (
