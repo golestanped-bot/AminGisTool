@@ -25,7 +25,7 @@ def run_processing_v819(ui_instance, s_date_str, e_date_str, district_filter, pr
     POSSIBLE_DIST_FIELDS = ["dist_name", "distname", "district", "region", "name_man"]
     POSSIBLE_INSERT_FIELDS = ["insert_date_logical", "insert_date", "insert_dat", "created_date", "date_insert", "insertdate"]
     POSSIBLE_UPDATE_FIELDS = ["update_date_logical", "update_date", "update_dat", "last_edited_date"]
-    POSSIBLE_ACT_LEN_FIELDS = ["act_length", "length_act", "actual_len", "len_act"]
+    POSSIBLE_ACT_LEN_FIELDS = ["act_length", "length_act", "actual_len", "len_act","act_len"]
     POSSIBLE_CALC_FIELDS = ["calculated", "calc_len", "len_cal"]
 
     # Request Layer Specific Fields

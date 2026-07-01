@@ -3,6 +3,7 @@ import os
 import time
 import concurrent.futures
 from collections import defaultdict
+from .date_utils import get_default_date_range
 from datetime import datetime
 from qgis.PyQt.QtCore import QLocale
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QVariant
@@ -16,7 +17,11 @@ from qgis.core import (
     QgsProject, QgsFeatureRequest, QgsApplication, 
     QgsVectorFileWriter
 )
-
+from qgis.PyQt.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QBoxLayout, QPushButton, QLabel, QTableWidget,
+    QTableWidgetItem, QHeaderView, QComboBox, QMessageBox, QLineEdit,
+    QProgressBar, QFileDialog, QTabWidget, QScrollArea, QFrame
+)
 # --- IMPORT CORE PROCESSOR (V8.19) ---
 try:
     from .core_processor import run_processing_v819
@@ -24,7 +29,19 @@ except ImportError:
     pass
 
 # ================= HELPER FUNCTIONS (GLOBAL) =================
+def create_rtl_layout(layout):
+    layout.setDirection(QBoxLayout.Direction.RightToLeft)
+    layout.setAlignment(Qt.AlignRight)
+    return layout
+def apply_rtl(widget):
+    """
+    اعمال راست به چپ روی تمام اجزای رابط کاربری
+    """
 
+    widget.setLayoutDirection(Qt.RightToLeft)
+
+    for child in widget.findChildren(QWidget):
+        child.setLayoutDirection(Qt.RightToLeft)
 def normalize_text(text):
     if text is None or text == QVariant(): return ""
     return str(text).strip().replace('ي', 'ی').replace('ك', 'ک')
@@ -73,10 +90,10 @@ def find_real_field_name(layer, possible_names):
 def get_status_message(status_code):
     try:
         code = int(status_code)
-        if code == 4: return "کد پروژه یافت نشد (۴)"
-        elif code == 3: return "عدم تطابق فیلد (۳)"
-        elif code == 2: return "عدم تطابق تعداد (۲)"
-        elif code == 1: return "تایید شده (۱)"
+        if code == 4: return "کد پروژه یافت نشد "
+        elif code == 3: return "عدم تطابق فیلد "
+        elif code == 2: return "عدم تطابق تعداد "
+        elif code == 1: return "تایید شده "
         else: return str(code)
     except: return str(status_code)
 
@@ -147,8 +164,15 @@ class VerticalBarChartWidget(QWidget):
             bar_layout.setSpacing(5)
             bar_layout.setContentsMargins(0,0,0,0)
 
-            score_label = RotatedLabel(f"{int(score)}", height=40)
-            
+        
+            score_label = QLabel(f"{int(score)}")
+            score_label.setAlignment(Qt.AlignCenter)
+            score_label.setFixedHeight(30)
+            score_label.setStyleSheet("""
+                font-weight: bold;
+                font-size: 12pt;
+            """)
+            bar_layout.addWidget(score_label, alignment=Qt.AlignCenter)
             bar = QFrame()
             bar.setFixedWidth(40)
             bar.setFixedHeight(bar_height)
@@ -158,7 +182,7 @@ class VerticalBarChartWidget(QWidget):
 
             name_label = RotatedLabel(f"{rank+1}-{label_text}", height=120)
 
-            bar_layout.addWidget(score_label)
+            
             bar_layout.addWidget(bar)
             bar_layout.addWidget(name_label)
             self.layout.addWidget(bar_container)
@@ -169,24 +193,36 @@ class AminGisToolUILogic(QWidget):
     def __init__(self, iface, parent=None):
         super(AminGisToolUILogic, self).__init__(parent)
         self.iface = iface
+        self.default_start_date, self.default_end_date = get_default_date_range()
         self.setLayoutDirection(Qt.RightToLeft)
-        self.main_layout = QVBoxLayout(self)
-        self.tabs = QTabWidget()
+        self.setLocale(QLocale(QLocale.Persian))
         
+        self.main_layout = QVBoxLayout()
+        self.main_layout.setDirection(QBoxLayout.Direction.RightToLeft)
+        self.setLayout(self.main_layout)
+        self.tabs = QTabWidget()
+        self.tabs.setLayoutDirection(Qt.RightToLeft)
+        self.tabs.tabBar().setLayoutDirection(Qt.RightToLeft)
         self.tab1 = QWidget()
         self.tab2 = QWidget()
         self.tab3 = QWidget()
 
-        self.tabs.addTab(self.tab1, "بروزرسانی (V8.19)")
+        self.tabs.addTab(self.tab1, "اطلاعات ثبت اقلام")
         self.tabs.addTab(self.tab2, "عملکرد کاربران")
         self.tabs.addTab(self.tab3, "امتیاز انضباط")
-
+        self.tabs.tabBar().setLayoutDirection(Qt.RightToLeft)
         self.setup_tab1()
         self.setup_tab2()
         self.setup_tab3()
 
         self.main_layout.addWidget(self.tabs)
-        self.setLayout(self.main_layout)
+        
+        self.setStyleSheet("""
+        QPushButton, QLabel, QComboBox, QLineEdit, QTableWidget, QTabBar {
+        direction: rtl;
+        }
+        """)
+        apply_rtl(self)
     # ================= TAB 1: UPDATE & EXCEL (UNCHANGED) =================
     def setup_tab1(self):
         layout = QVBoxLayout(self.tab1)
@@ -195,7 +231,7 @@ class AminGisToolUILogic(QWidget):
         # --- Row 1: District selection ---
         dist_layout = QHBoxLayout()
         dist_layout.setAlignment(Qt.AlignRight)
-
+        
         lbl_dist = QLabel("انتخاب امور:")
         lbl_dist.setAlignment(Qt.AlignRight)
 
@@ -203,24 +239,26 @@ class AminGisToolUILogic(QWidget):
         self.t1_dist_combo.addItem("کل استان", None)
         self.t1_dist_combo.setLayoutDirection(Qt.RightToLeft)
 
-        btn_ref = QPushButton("🔄")
-        btn_ref.setFixedWidth(30)
-        btn_ref.clicked.connect(self.populate_districts_tab1)
-
-        dist_layout.addWidget(btn_ref)
+      #  btn_ref = QPushButton("🔄")
+       # btn_ref.setFixedWidth(30)
+        #btn_ref.clicked.connect(self.populate_districts_tab1)
+        
+        
+        #dist_layout.addWidget(btn_ref)
         dist_layout.addWidget(self.t1_dist_combo)
         dist_layout.addWidget(lbl_dist)
+        
         layout.addLayout(dist_layout)
 
         # --- Row 2: Date range ---
-        date_layout = QHBoxLayout()
+        date_layout = create_rtl_layout(QHBoxLayout())
         date_layout.setAlignment(Qt.AlignRight)
 
-        self.t1_start = QLineEdit("14040101")
+        self.t1_start = QLineEdit(self.default_start_date)
         self.t1_start.setPlaceholderText("شروع")
         self.t1_start.setAlignment(Qt.AlignRight)
 
-        self.t1_end = QLineEdit("14041229")
+        self.t1_end = QLineEdit(self.default_end_date)
         self.t1_end.setPlaceholderText("پایان")
         self.t1_end.setAlignment(Qt.AlignRight)
 
@@ -229,21 +267,24 @@ class AminGisToolUILogic(QWidget):
 
         lbl_to = QLabel("تا:")
         lbl_to.setAlignment(Qt.AlignRight)
-
-        date_layout.addWidget(lbl_to)
+        
         date_layout.addWidget(self.t1_end)
-        date_layout.addWidget(lbl_from)
+        date_layout.addWidget(lbl_to)
+        
         date_layout.addWidget(self.t1_start)
+        date_layout.addWidget(lbl_from)
+        
+        
         layout.addLayout(date_layout)
 
         # --- Row 3: Status filter ---
         self.t1_status_combo = QComboBox()
         self.t1_status_combo.setLayoutDirection(Qt.RightToLeft)
         self.t1_status_combo.addItems([
-            "نواقض (همه به جز ۱)",
-            "اقلام ثبت نشده (۴)",
-            "عدم تطابق تعداد (۲)",
-            "عدم تطابق فیلد (۳)",
+            "نواقض",
+            "اقلام ثبت نشده",
+            "عدم تطابق تعداد",
+            "عدم تطابق فیلد",
             "همه رکوردها"
         ])
 
@@ -255,28 +296,30 @@ class AminGisToolUILogic(QWidget):
 
         # --- Row 4: Action buttons ---
         btn_box = QHBoxLayout()
-        btn_box.setAlignment(Qt.AlignRight)
 
-        btn_load = QPushButton("مشاهده (Load)")
-        btn_load.clicked.connect(self.load_data_tab1)
-        btn_load.setLayoutDirection(Qt.RightToLeft)
-
-        btn_upd = QPushButton("پردازش (V8.19)")
+        btn_upd = QPushButton("پردازش")
         btn_upd.setStyleSheet("font-weight: bold; color: darkblue;")
         btn_upd.clicked.connect(self.run_update_tab1)
-        btn_upd.setLayoutDirection(Qt.RightToLeft)
 
+        btn_load = QPushButton("مشاهده ")
+        btn_load.clicked.connect(self.load_data_tab1)
+
+# فضای خالی در سمت چپ
+        btn_box.addStretch()
+
+# دکمه‌ها از سمت راست شروع شوند
         btn_box.addWidget(btn_upd)
         btn_box.addWidget(btn_load)
+
         layout.addLayout(btn_box)
 
         # --- Table ---
         self.t1_table = QTableWidget()
-        self.t1_table.setColumnCount(8)
+        self.t1_table.setColumnCount(9)
         self.t1_table.setHorizontalHeaderLabels([
-            "نام کالا", "تعداد", "تعداد GIS", "کد پروژه",
-            "تاریخ اختتام", "تاریخ GIS", "تاخیر", "وضعیت"
-        ])
+            "نام کالا", "تعداد", "GIS تعداد", "کد پروژه",
+            "تاریخ صورت وضعیت","GIS تاریخ", "تاخیر", "وضعیت"
+        ,"مدیریت" ])
         layout.addWidget(self.t1_table)
 
         # --- Export ---
@@ -388,7 +431,8 @@ class AminGisToolUILogic(QWidget):
             'fin': find_real_field_name(l, ["finish_date", "تاریخ اختتام"]),
             'ins': "insertdate",
             'del': "delay",
-            'stat': "status"
+            'stat': "status",
+            'dist': find_real_field_name(l, ["distname"])
         }
 
         fts = list(l.getFeatures(req))
@@ -404,51 +448,125 @@ class AminGisToolUILogic(QWidget):
                 return attrs[idx] if idx != -1 and attrs[idx] else ""
 
             self.t1_table.setItem(i, 0, QTableWidgetItem(str(get_val('kname'))))
-            self.t1_table.setItem(i, 1, QTableWidgetItem(str(get_val('no'))))
-            self.t1_table.setItem(i, 2, QTableWidgetItem(str(get_val('cgis'))))
+                        # ستون تعداد
+            no_val = get_val('no')
+            try:
+                no_float = float(no_val)
+                if no_float.is_integer():
+                    no_text = str(int(no_float))
+                else:
+                    no_text = f"{no_float:.1f}"
+            except:
+                no_text = str(no_val)
+
+            self.t1_table.setItem(i, 1, QTableWidgetItem(no_text))
+
+            # ستون تعداد GIS
+            gis_val = get_val('cgis')
+            try:
+                gis_float = float(gis_val)
+                if gis_float.is_integer():
+                    gis_text = str(int(gis_float))
+                else:
+                    gis_text = f"{gis_float:.1f}"
+            except:
+                gis_text = str(gis_val)
+
+            self.t1_table.setItem(i, 2, QTableWidgetItem(gis_text))
             self.t1_table.setItem(i, 3, QTableWidgetItem(str(get_val('pid'))))
             self.t1_table.setItem(i, 4, QTableWidgetItem(str(get_val('fin'))))
             self.t1_table.setItem(i, 5, QTableWidgetItem(str(get_val('ins'))))
             self.t1_table.setItem(i, 6, QTableWidgetItem(str(get_val('del'))))
             self.t1_table.setItem(i, 7, QTableWidgetItem(get_status_message(get_val('stat'))))
-
+            self.t1_table.setItem(i, 8, QTableWidgetItem(str(get_val('dist'))))
         self.t1_table.setSortingEnabled(True)
 
     def export_excel_tab1(self):
-        layer = self.get_layer_part("اقلام درخواستی")
-        if not layer:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "ذخیره", "", "Excel Files (*.xlsx)")
+    # =========================
+    # پارت 1: انتخاب مسیر خروجی
+    # =========================
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "ذخیره",
+            "",
+            "Excel Files (*.xlsx)"
+        )
+
         if not path:
             return
+
         if not path.endswith('.xlsx'):
             path += '.xlsx'
 
+        temp_layer = None
+
         try:
+            # =========================
+            # پارت 2: ساخت لایه موقت بر اساس جدول نمایش داده شده
+            # =========================
+            from qgis.core import QgsVectorLayer, QgsField, QgsFeature
+            from qgis.PyQt.QtCore import QVariant
+
+            temp_layer = QgsVectorLayer("None", "خروجی جدول پلاگین", "memory")
+            provider = temp_layer.dataProvider()
+
+            # عنوان ستون‌ها دقیقاً همان‌هایی که کاربر در پلاگین می‌بیند
+            headers = []
+            for col in range(self.t1_table.columnCount()):
+                header_item = self.t1_table.horizontalHeaderItem(col)
+                headers.append(header_item.text() if header_item else "")
+
+            provider.addAttributes([QgsField(h, QVariant.String) for h in headers])
+            temp_layer.updateFields()
+
+            # =========================
+            # پارت 3: انتقال داده‌های جدول به لایه موقت
+            # =========================
+            feats = []
+
+            for row in range(self.t1_table.rowCount()):
+                feat = QgsFeature(temp_layer.fields())
+                values = []
+
+                for col in range(self.t1_table.columnCount()):
+                    item = self.t1_table.item(row, col)
+                    values.append(item.text() if item else "")
+
+                feat.setAttributes(values)
+                feats.append(feat)
+
+            provider.addFeatures(feats)
+            temp_layer.updateExtents()
+
+            # =========================
+            # پارت 4: خروجی با همان روش فعلی QGIS
+            # =========================
             opt = QgsVectorFileWriter.SaveVectorOptions()
             opt.driverName = "XLSX"
             opt.fileEncoding = "UTF-8"
             opt.actionOnExistingFile = QgsVectorFileWriter.CreateOrOverwriteFile
+
             err = QgsVectorFileWriter.writeAsVectorFormatV2(
-                layer, path, QgsProject.instance().transformContext(), opt
+                temp_layer,
+                path,
+                QgsProject.instance().transformContext(),
+                opt
             )
 
             if err[0] == QgsVectorFileWriter.NoError:
-                QMessageBox.information(self, "OK", "فایل ذخیره شد.")
+                QMessageBox.information(self, "OK", "فایل اکسل با جدول نمایش داده شده ذخیره شد.")
             else:
-                if QMessageBox.question(
-                    self, "Error", "خطای اکسل. ذخیره CSV؟",
-                    QMessageBox.Yes | QMessageBox.No
-                ) == QMessageBox.Yes:
-                    opt.driverName = "CSV"
-                    path = path.replace(".xlsx", ".csv")
-                    QgsVectorFileWriter.writeAsVectorFormatV2(
-                        layer, path, QgsProject.instance().transformContext(), opt
-                    )
-                    QMessageBox.information(self, "OK", f"CSV ذخیره شد: {path}")
+                QMessageBox.critical(self, "Error", "خطا در ذخیره فایل اکسل")
+
         except Exception as e:
             QMessageBox.critical(self, "Error", str(e))
 
+        finally:
+            # =========================
+            # پارت 5: پاک کردن لایه موقت
+            # =========================
+            temp_layer = None
+        
     def run_update_tab1(self):
         self.t1_progress.setValue(0)
         QgsApplication.processEvents()
@@ -473,8 +591,8 @@ class AminGisToolUILogic(QWidget):
         layout = QVBoxLayout(self.tab2)
         
         d_layout = QHBoxLayout()
-        self.t2_start = QLineEdit("14040101"); self.t2_start.setPlaceholderText("تاریخ شروع")
-        self.t2_end = QLineEdit("14040801"); self.t2_end.setPlaceholderText("تاریخ پایان")
+        self.t2_start = QLineEdit(self.default_start_date); self.t2_start.setPlaceholderText("تاریخ شروع")
+        self.t2_end = QLineEdit(self.default_end_date); self.t2_end.setPlaceholderText("تاریخ پایان")
         d_layout.addWidget(QLabel("بازه گزارش:")); d_layout.addWidget(self.t2_start); d_layout.addWidget(self.t2_end)
         
         btn_run = QPushButton("اجرای گزارش عملکرد")
@@ -521,10 +639,10 @@ class AminGisToolUILogic(QWidget):
             lyr, s_txt, e_txt, s_num, e_num = args
             if not lyr.isValid(): return []
             
-            fi_ins = find_real_field_name(lyr, ['insert_use', 'insert_user'])
-            fi_upd = find_real_field_name(lyr, ['update_use', 'update_user'])
-            fd_ins = find_real_field_name(lyr, ['insert_dat', 'insert_date'])
-            fd_upd = find_real_field_name(lyr, ['update_dat', 'update_date'])
+            fi_ins = find_real_field_name(lyr, ['insert_use', 'insert_user','insert_user_logical'])
+            fi_upd = find_real_field_name(lyr, ['update_use', 'update_user','update_user_logical'])
+            fd_ins = find_real_field_name(lyr, ['insert_dat', 'insert_date','insert_date_logical'])
+            fd_upd = find_real_field_name(lyr, ['update_dat', 'update_date', 'update_date_logical'])
             
             if not (fi_ins and fi_upd and fd_ins and fd_upd): return []
             
@@ -598,8 +716,8 @@ class AminGisToolUILogic(QWidget):
         layout = QVBoxLayout(self.tab3)
         
         d_layout = QHBoxLayout()
-        self.t3_start = QLineEdit("14040101"); self.t3_start.setPlaceholderText("شروع")
-        self.t3_end = QLineEdit("14041229"); self.t3_end.setPlaceholderText("پایان")
+        self.t3_start = QLineEdit(self.default_start_date); self.t3_start.setPlaceholderText("شروع")
+        self.t3_end = QLineEdit(self.default_end_date); self.t3_end.setPlaceholderText("پایان")
         d_layout.addWidget(QLabel("بازه فیلتر (تاریخ اختتام):"))
         d_layout.addWidget(self.t3_start); d_layout.addWidget(self.t3_end)
         

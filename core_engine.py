@@ -28,7 +28,7 @@ from .core_rules import build_rules_map
 # =========================
 # پارت 2: کش کردن لایه‌های GIS
 # =========================
-def cache_gis_layers(needed_layers, district_filter,
+def cache_gis_layers(needed_layers,needed_fields, district_filter,
                      POSSIBLE_DIST_FIELDS, POSSIBLE_PROJ_FIELDS,
                      POSSIBLE_INSERT_FIELDS, POSSIBLE_UPDATE_FIELDS,
                      POSSIBLE_ACT_LEN_FIELDS, POSSIBLE_CALC_FIELDS):
@@ -67,7 +67,15 @@ def cache_gis_layers(needed_layers, district_filter,
                 'cal': find_real_field_name(lyr, POSSIBLE_CALC_FIELDS)
             }
         }
+        field_indexes = []
 
+        field_names = []
+
+        for fld in lyr.fields():
+            if fld.name() in needed_fields.get(lname, set()):
+                field_names.append(fld.name())
+
+        req.setSubsetOfAttributes(field_names, lyr.fields())
         idx_pid = lyr.fields().indexOf(real_pid)
         for feat in lyr.getFeatures(req):
             pid_val = str(feat.attributes()[idx_pid]).strip()
@@ -95,7 +103,7 @@ def process_requests(
     # پارت 3-1: بارگذاری تنظیمات و قوانین
     # =========================
     whitelist, holidays = load_settings(l_set)
-    rules_map, needed_layers = build_rules_map(l_sen)
+    rules_map, needed_layers, needed_fields = build_rules_map(l_sen)
 
     # =========================
     # پارت 3-2: مرحله caching
@@ -104,7 +112,7 @@ def process_requests(
         progress_callback(20)
 
     gis_cache, dist_clean = cache_gis_layers(
-        needed_layers, district_filter,
+        needed_layers, needed_fields, district_filter,
         POSSIBLE_DIST_FIELDS, POSSIBLE_PROJ_FIELDS,
         POSSIBLE_INSERT_FIELDS, POSSIBLE_UPDATE_FIELDS,
         POSSIBLE_ACT_LEN_FIELDS, POSSIBLE_CALC_FIELDS

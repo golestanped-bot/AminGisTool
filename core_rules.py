@@ -25,7 +25,7 @@ def build_rules_map(l_sen):
 
     rules_map = {}
     needed_layers = set()
-
+    needed_fields = {}
     for f in l_sen.getFeatures():
         kc = str(f["k_code"]).strip()
         if not kc:
@@ -48,13 +48,26 @@ def build_rules_map(l_sen):
             if not ln:
                 return None
             needed_layers.add(ln)
+
+            if ln not in needed_fields:
+                needed_fields[ln] = set()
+
             chk = []
+
             if f1:
+                needed_fields[ln].add(str(f1))
                 chk.append((f1, normalize_text(v1)))
+
             if f2:
+                needed_fields[ln].add(str(f2))
                 chk.append((f2, normalize_text(v2)))
+
             if f3:
+                needed_fields[ln].add(str(f3))
                 chk.append((f3, normalize_text(v3)))
+
+
+
             return {'layer': ln, 'zarib': z_val, 'checks': chk}
 
         rls = []
@@ -80,5 +93,42 @@ def build_rules_map(l_sen):
             if kc not in rules_map:
                 rules_map[kc] = []
             rules_map[kc].extend(rls)
+    
 
-    return rules_map, needed_layers
+    for layer_name in needed_fields:
+
+        needed_fields[layer_name].update([
+            "proj_id",
+            "project_id",
+            "code_proj",
+            "id_proj",
+
+            "dist_name",
+            "distname",
+            "district",
+            "region",
+            "name_man",
+
+            "insertdate",
+            "insert_date",
+            "insert_date_logical",
+            "insert_dat",
+            "created_date",
+            "date_insert",
+
+            "update_date",
+            "update_date_logical",
+            "update_dat",
+            "last_edited_date",
+
+            "act_length",
+            "length_act",
+            "actual_len",
+            "len_act",
+            "act_len",
+
+            "calculated",
+            "calc_len",
+            "len_cal",
+        ])
+    return rules_map, needed_layers, needed_fields
